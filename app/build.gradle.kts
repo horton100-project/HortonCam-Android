@@ -14,16 +14,37 @@ android {
         minSdk = 29
         targetSdk = 37
         versionCode = 1
-        versionName = "1.0"
+        versionName = "0.1.0-beta"
+        manifestPlaceholders["appLabel"] = "Horton Cam"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Kiadási aláírás: a kulcs és a jelszavak SOHA nincsenek a repóban – a kiadó szkript környezeti
+    // változókban adja át őket (KEYSTORE_FILE, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD).
+    signingConfigs {
+        create("release") {
+            System.getenv("KEYSTORE_FILE")?.let { ks ->
+                storeFile = file(ks)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
+        // A gépen fordított tesztváltozat külön appként települ a kiadott mellé.
+        debug {
+            applicationIdSuffix = ".teszt"
+            versionNameSuffix = "-teszt"
+            manifestPlaceholders["appLabel"] = "Horton Cam TESZT"
+        }
         release {
+            if (System.getenv("KEYSTORE_FILE") != null) signingConfig = signingConfigs.getByName("release")
+            // Nincs kódoptimalizálás (R8): a részleges optimalizálás a kiadott APK-t indításkor leállította
+            // (IllegalAccessError). Így a kiadott app pontosan ugyanazt a kódot futtatja, amit teszteltünk.
             optimization {
-                enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+                enable = false
             }
         }
     }
