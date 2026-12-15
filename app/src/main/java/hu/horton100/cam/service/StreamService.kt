@@ -45,6 +45,7 @@ import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
@@ -92,7 +93,9 @@ class StreamService : Service() {
         private const val TAG = "HortonCam/Service"
         private const val ACTION_STOP = "hu.horton100.cam.STOP"
         /** Egyszerre ennyi még nem hitelesített kapcsolat lehet (a helyi hálózatról jövő elárasztás ellen). */
-        private const val MAX_PREAUTH = 4
+        private const val MAX_PREAUTH = 8
+        /** Ebből egy címről legfeljebb ennyi: egyetlen gép ne foglalhassa le az összes helyet. */
+        private const val MAX_PREAUTH_PER_IP = 2
         /** A TLS-kézfogás teljes időkorlátja (lassú, „csepegtetett” kapcsolat ellen). */
         private const val HANDSHAKE_DEADLINE_MS = 5000L
 
@@ -116,6 +119,7 @@ class StreamService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var orientationListener: OrientationEventListener? = null
     private val preAuth = AtomicInteger(0)
+    private val preAuthByIp = ConcurrentHashMap<String, Int>()
     private val sessionLock = Any()
     private val watchdog = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "HortonCam-watchdog").apply { isDaemon = true } }
     /** Véletlen szolgáltatásnév indításonként (a hálózaton ne látszódjon a telefon típusa). */
@@ -195,14 +199,25 @@ class StreamService : Service() {
                     try { sock.close() } catch (_: Exception) {}
                     continue
                 }
+                val ip = sock.inetAddress?.hostAddress ?: ""
+                if ((preAuthByIp.merge(ip, 1, Int::plus) ?: 1) > MAX_PREAUTH_PER_IP) {
+                    releasePreAuthIp(ip)
+                    try { sock.close() } catch (_: Exception) {}
+                    continue
+                }
                 if (preAuth.incrementAndGet() > MAX_PREAUTH) {
                     preAuth.decrementAndGet()
+                    releasePreAuthIp(ip)
                     try { sock.close() } catch (_: Exception) {}
                     continue
                 }
                 Thread({ handleConnection(sock as SSLSocket) }, "HortonCam-conn").start()
             }
         }, "HortonCam-accept").also { it.start() }
+    }
+
+    private fun releasePreAuthIp(ip: String) {
+        preAuthByIp.computeIfPresent(ip) { _, n -> if (n <= 1) null else n - 1 }
     }
 
     /** Csak a Wi-Fi (vagy Ethernet) hálózat helyi címére, helyi IPv4-címről érkező kapcsolat (mobilnet/VPN/hotspot nem). */
@@ -248,11 +263,28 @@ class StreamService : Service() {
         } finally {
             timer.cancel(false)
             preAuth.decrementAndGet()
+            releasePreAuthIp(sock.inetAddress?.hostAddress ?: "")
         }
 
+        // Párosítás vagy közvetítés? A gép első üzenete dönti el (a gép mindkét esetben azonnal küld):
+        // PAIR_PROOF = párosítás, minden más = közvetítés. Így egy már párosított gép újrapárosítása
+        // nem bontja a futó közvetítést, és nem kell előbb törölni a gépet a telefonon.
+        val reader = FrameReader(sock.getInputStream())
+        val first: Frame? = try {
+            sock.soTimeout = 10_000
+            reader.read()
+        } catch (_: Exception) { null }
+        if (first == null) {
+            try { sock.close() } catch (_: Exception) {}
+            return
+        }
+        if (first.type == Msg.PAIR_PROOF) {
+            try { runPairing(sock, peerFp, first) } finally { try { sock.close() } catch (_: Exception) {} }
+            return
+        }
         if (!Pairing.isPaired(peerFp)) {
-            // Nem párosított, de a TrustManager beengedte: csak a függő (QR-kódos) párosítás lehet.
-            try { runPairing(sock, peerFp) } finally { try { sock.close() } catch (_: Exception) {} }
+            // Nem párosított gép (a TrustManager csak a függő párosítás miatt engedte be), de nem párosít.
+            try { sock.close() } catch (_: Exception) {}
             return
         }
 
@@ -268,7 +300,7 @@ class StreamService : Service() {
         }
         var waited = 0
         while (currentSession != null && waited < 3000) { Thread.sleep(50); waited += 50 }
-        val session = ClientSession(sock, peerFp)
+        val session = ClientSession(sock, peerFp, reader, first)
         synchronized(sessionLock) {
             if (currentSession != null) { try { sock.close() } catch (_: Exception) {}; return }
             currentSession = session
@@ -280,16 +312,14 @@ class StreamService : Service() {
     }
 
     /** QR-kódos párosítás a TLS-kapcsolaton belül (PROTOKOLL.md 3. pont). */
-    private fun runPairing(sock: SSLSocket, peerFp: ByteArray) {
+    private fun runPairing(sock: SSLSocket, peerFp: ByteArray, f: Frame) {
         val p = Pairing.activePending()
         if (p == null || !p.pcFingerprint.contentEquals(peerFp)) return
         sock.soTimeout = 10_000
-        val reader = FrameReader(sock.getInputStream())
         val writer = FrameWriter(sock.getOutputStream())
         update(status = "Párosítás: ${p.pcName}…")
-        val f = try { reader.read() } catch (_: Exception) { null }
         val phoneFp = Identity.fingerprint
-        if (f == null || f.type != Msg.PAIR_PROOF || !p.verifyPcProof(f.payload, phoneFp)) {
+        if (f.type != Msg.PAIR_PROOF || !p.verifyPcProof(f.payload, phoneFp)) {
             Log.w(TAG, "Párosítás elutasítva: hibás bizonyíték")
             Pairing.clearPending()
             refreshNsd()
@@ -305,7 +335,12 @@ class StreamService : Service() {
         Log.i(TAG, "Sikeres párosítás: ${p.pcName}")
     }
 
-    private inner class ClientSession(private val socket: SSLSocket, val peerFp: ByteArray) : EncodedSink {
+    private inner class ClientSession(
+        private val socket: SSLSocket,
+        val peerFp: ByteArray,
+        private val reader: FrameReader,
+        private val firstFrame: Frame,
+    ) : EncodedSink {
         private val writer = FrameWriter(socket.getOutputStream())
         private val streamer = CameraStreamer(this@StreamService, this)
         private val queue = ArrayBlockingQueue<OutFrame>(60)
@@ -346,10 +381,12 @@ class StreamService : Service() {
                     put("id", Identity.shortId)
                     put("cameras", streamer.describeCameras())
                 })
-                val reader = FrameReader(socket.getInputStream())
-                while (!closed.get()) {
-                    val f = reader.read() ?: break
-                    if (!handle(f)) break
+                // A gép első üzenete (általában HELLO) már beolvasva: a kapcsolat típusát ez döntötte el.
+                if (handle(firstFrame)) {
+                    while (!closed.get()) {
+                        val f = reader.read() ?: break
+                        if (!handle(f)) break
+                    }
                 }
             } catch (e: Exception) {
                 if (!closed.get()) Log.w(TAG, "Kapcsolat megszakadt: ${e.message}")
