@@ -20,6 +20,8 @@ data class CameraDesc(
     val hasFlash: Boolean = false,
     /** LED fényerő-fokozatok száma (1 = csak be/ki; Android 15+ és telefonfüggő). */
     val torchMax: Int = 1,
+    /** „Előlapi” / „Hátlapi” / „Külső” a telefon nyelvén (a listázáskor töltjük ki). */
+    val sideName: String = facing,
 ) {
     /** Milyen fény adható ehhez a kamerához: "led", "screen" (kijelző), vagy "none". */
     val lightKind: String
@@ -31,7 +33,7 @@ data class CameraDesc(
 
     val label: String
         get() {
-            val side = when (facing) { "front" -> "Előlapi"; "back" -> "Hátlapi"; else -> "Külső" }
+            val side = sideName
             val res = when (maxWidth) {
                 3840 -> "4K"
                 2560 -> "1440p"
@@ -71,7 +73,12 @@ object CameraCatalog {
                 val flash = ch.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
                 val torchMax = if (flash && android.os.Build.VERSION.SDK_INT >= 35)
                     (ch.get(CameraCharacteristics.FLASH_TORCH_STRENGTH_MAX_LEVEL) ?: 1).coerceAtLeast(1) else 1
-                CameraDesc(id, facing, max.width, max.height, fov, fps, sizes.map { "${it.width}x${it.height}" }, flash, torchMax)
+                val side = ctx.getString(when (facing) {
+                    "front" -> hu.horton100.cam.R.string.cam_front
+                    "back" -> hu.horton100.cam.R.string.cam_back
+                    else -> hu.horton100.cam.R.string.cam_external
+                })
+                CameraDesc(id, facing, max.width, max.height, fov, fps, sizes.map { "${it.width}x${it.height}" }, flash, torchMax, side)
             } catch (_: Exception) { null }
         }
         cache = result

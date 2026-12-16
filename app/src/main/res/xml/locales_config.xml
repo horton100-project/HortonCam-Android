@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Az app nyelvei: a rendszer nyelvétől függetlenül is választható (Beállítások → Alkalmazások → Horton Cam → Nyelv) -->
+<locale-config xmlns:android="http://schemas.android.com/apk/res/android">
+    <locale android:name="en" />
+    <locale android:name="hu" />
+</locale-config>

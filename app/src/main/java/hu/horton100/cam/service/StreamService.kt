@@ -64,7 +64,10 @@ import java.util.concurrent.atomic.AtomicLong
 data class UiState(
     val running: Boolean = false,
     val address: String = "",
-    val status: String = "Leállítva",
+    /** Üres = leállítva (a felület a saját nyelvén írja ki). */
+    val status: String = "",
+    /** Indítási hiba történt (a szolgáltatás leállt). */
+    val error: Boolean = false,
     val detail: String = "",
     /** Android hőállapot (0–6), -1 = nincs adat. */
     val thermal: Int = -1,
@@ -152,14 +155,14 @@ class StreamService : Service() {
             Log.e(TAG, "Indítási hiba", e)
             running.set(false)
             releaseLocks()
-            ServiceState.state.value = UiState(status = "Hiba: ${e.javaClass.simpleName}: ${e.message}")
+            ServiceState.state.value = UiState(status = getString(R.string.st_error, "${e.javaClass.simpleName}: ${e.message}"), error = true)
             stopSelf()
         }
         return START_NOT_STICKY
     }
 
     override fun onDestroy() {
-        val hadError = ServiceState.state.value.status.startsWith("Hiba")
+        val hadError = ServiceState.state.value.error
         running.set(false)
         currentSession?.close()
         try { serverSocket?.close() } catch (_: Exception) {}
@@ -191,7 +194,7 @@ class StreamService : Service() {
         serverPort = ss.localPort
         registerNsd(ss.localPort)
         startPendingWatcher()
-        update(running = true, address = "${localIp()}:${ss.localPort}", status = "Várakozás az OBS-re…")
+        update(running = true, address = "${localIp()}:${ss.localPort}", status = getString(R.string.st_waiting))
         acceptThread = Thread({
             while (running.get()) {
                 val sock = try { ss.accept() } catch (e: Exception) { break }
@@ -325,7 +328,7 @@ class StreamService : Service() {
         }
         try { session.run() } finally {
             synchronized(sessionLock) { if (currentSession === session) currentSession = null }
-            if (running.get()) update(status = "Várakozás az OBS-re…", detail = "")
+            if (running.get()) update(status = getString(R.string.st_waiting), detail = "")
         }
     }
 
@@ -335,13 +338,13 @@ class StreamService : Service() {
         if (p == null || !p.pcFingerprint.contentEquals(peerFp)) return
         sock.soTimeout = 10_000
         val writer = FrameWriter(sock.getOutputStream())
-        update(status = "Párosítás: ${p.pcName}…")
+        update(status = getString(R.string.st_pairing, p.pcName))
         val phoneFp = Identity.fingerprint
         if (f.type != Msg.PAIR_PROOF || !p.verifyPcProof(f.payload, phoneFp)) {
             Log.w(TAG, "Párosítás elutasítva: hibás bizonyíték")
             Pairing.clearPending()
             refreshNsd()
-            update(status = "Párosítás sikertelen – olvasd be újra a QR-kódot")
+            update(status = getString(R.string.st_pair_failed))
             return
         }
         val name = JSONObject().put("name", deviceName()).toString().toByteArray()
@@ -349,7 +352,7 @@ class StreamService : Service() {
         Pairing.add(this, peerFp, p.pcName)
         Pairing.clearPending()
         refreshNsd()
-        update(status = "Párosítva: ${p.pcName}")
+        update(status = getString(R.string.st_paired, p.pcName))
         Log.i(TAG, "Sikeres párosítás: ${p.pcName}")
     }
 
@@ -392,7 +395,7 @@ class StreamService : Service() {
                 socket.soTimeout = 15_000   // a gép 2 mp-enként pingel
                 val pcName = Pairing.paired.value.firstOrNull { it.fingerprintHex == peerFp.toHex() }?.name ?: peer
                 this.pcName = pcName
-                update(status = "Kapcsolódva: $pcName")
+                update(status = getString(R.string.st_connected, pcName))
                 startSender()
                 sendJson(Msg.HELLO, JSONObject().apply {
                     put("pv", Msg.PROTOCOL_VERSION)
@@ -502,15 +505,15 @@ class StreamService : Service() {
                 // Vészfék: a kamera és az enkóder áll, amíg a telefon le nem hűl.
                 Log.w(TAG, "Hővédelem: közvetítés szüneteltetve, a telefon hűl")
                 sendJson(Msg.STATUS, JSONObject().put("paused", true).put("thermalStep", thermalStep))
-                update(detail = "Hővédelem: szünet, a telefon hűl…")
-                setNotification("Hővédelem: a kamera szünetel, a telefon hűl ($pcName)")
+                update(detail = getString(R.string.det_thermal_pause))
+                setNotification(getString(R.string.ntf_thermal, pcName))
                 return
             }
             if (idlePaused) {
                 // Készenlét: a kamera és az enkóder áll (nem melegszik, nem merül), a kapcsolat megmarad.
                 sendJson(Msg.STATUS, JSONObject().put("idle", true))
-                update(detail = "Készenlét – a gépen most egy app sem használja a kamerát")
-                setNotification("Készenlét – $pcName (a kamera nem közvetít)")
+                update(detail = getString(R.string.det_standby))
+                setNotification(getString(R.string.ntf_standby, pcName))
                 return
             }
             val req = derive(base, thermalStep)
@@ -538,8 +541,8 @@ class StreamService : Service() {
                     put("encoder", streamer.encoderName)
                     put("thermalStep", thermalStep)
                 })
-                setNotification("ÉLŐ – a kamera közvetít ide: $pcName")
-                val note = if (thermalStep > 0) " (hővédelem)" else ""
+                setNotification(getString(R.string.ntf_live, pcName))
+                val note = if (thermalStep > 0) getString(R.string.det_thermal_note) else ""
                 update(detail = "${actual.width}x${actual.height} ${actual.fps} FPS ${actual.codec.uppercase()} ${actual.bitrate / 1_000_000} Mbps$note")
                 lastSentView = null   // az OBS azonnal kapja meg a képirányt is
             } catch (e: Exception) {
@@ -738,7 +741,7 @@ class StreamService : Service() {
             if (closed.getAndSet(true)) return
             synchronized(cfgLock) { streamer.stop() }
             update(thermal = -1, thermalStep = 0, rotation = -1)
-            if (running.get()) setNotification("Várakozás az OBS-re – a kamera nem közvetít")
+            if (running.get()) setNotification(getString(R.string.ntf_waiting))
             ViewSettings.screenLight.value = false
             try { socket.close() } catch (_: Exception) {}
             senderThread?.interrupt()
@@ -826,12 +829,12 @@ class StreamService : Service() {
         val stop = PendingIntent.getService(this, 1,
             Intent(this, StreamService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL_ID)
-            .setContentTitle("Horton Cam")
+            .setContentTitle(getString(R.string.app_name))
             .setContentText(text)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setOngoing(true)
             .setContentIntent(open)
-            .addAction(Notification.Action.Builder(null, "Leállítás", stop).build())
+            .addAction(Notification.Action.Builder(null, getString(R.string.ntf_stop), stop).build())
             .build()
     }
 
@@ -843,8 +846,8 @@ class StreamService : Service() {
 
     private fun startAsForeground() {
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL_ID, "Közvetítés", NotificationManager.IMPORTANCE_LOW))
-        startForeground(NOTIF_ID, buildNotification("Várakozás az OBS-re – a kamera nem közvetít"),
+        nm.createNotificationChannel(NotificationChannel(CHANNEL_ID, getString(R.string.ntf_channel), NotificationManager.IMPORTANCE_LOW))
+        startForeground(NOTIF_ID, buildNotification(getString(R.string.ntf_waiting)),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA)
     }
 

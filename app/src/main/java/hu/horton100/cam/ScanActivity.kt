@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.ui.res.stringResource
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
@@ -59,7 +60,7 @@ class ScanActivity : ComponentActivity() {
                         factory = { ctx -> PreviewView(ctx).also { startCamera(it) } },
                     )
                     Text(
-                        "Irányítsd a kamerát az OBS-ben látható QR-kódra",
+                        stringResource(R.string.scan_hint),
                         color = Color.White,
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.align(Alignment.BottomCenter).padding(32.dp),
@@ -82,7 +83,7 @@ class ScanActivity : ComponentActivity() {
                 provider.unbindAll()
                 provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
             } catch (e: Exception) {
-                Toast.makeText(this, "A kamera nem indítható (lehet, hogy épp közvetít): ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, getString(R.string.scan_cam_fail, e.message ?: ""), Toast.LENGTH_LONG).show()
                 finish()
             }
         }, ContextCompat.getMainExecutor(this))
@@ -110,7 +111,7 @@ class ScanActivity : ComponentActivity() {
         val p = PendingPairing.fromQr(text)
         runOnUiThread {
             if (p == null) {
-                Toast.makeText(this, "Ez nem Horton Cam párosító kód", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.scan_not_ours), Toast.LENGTH_SHORT).show()
                 return@runOnUiThread
             }
             if (!done.compareAndSet(false, true)) return@runOnUiThread
@@ -119,16 +120,15 @@ class ScanActivity : ComponentActivity() {
             // Megerősítés: csak az a gép legyen párosítva, amelyiket a felhasználó tényleg látja.
             val shortFp = p.pcFingerprint.copyOf(4).toHex().chunked(4).joinToString(" ")
             android.app.AlertDialog.Builder(this)
-                .setTitle("Párosítás ezzel a géppel?")
-                .setMessage("Gép: ${p.pcName}\nAzonosító: $shortFp\n\nEgyezik az OBS-ben (a forrás tulajdonságainál és a naplóban) látható gépazonosítóval? " +
-                    "Csak a saját gépeddel párosíts: utána az a gép bármikor elindíthatja a kamerát.")
-                .setPositiveButton("Párosítás") { _, _ ->
+                .setTitle(getString(R.string.pair_q_title))
+                .setMessage(getString(R.string.pair_q_msg, p.pcName, shortFp))
+                .setPositiveButton(getString(R.string.pair_q_ok)) { _, _ ->
                     Pairing.startPending(p)
                     StreamService.start(this)
-                    Toast.makeText(this, "Párosítás: ${p.pcName} – várakozás az OBS-re…", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, getString(R.string.pair_toast, p.pcName), Toast.LENGTH_LONG).show()
                     finish()
                 }
-                .setNegativeButton("Mégse") { _, _ -> p.wipe(); finish() }
+                .setNegativeButton(getString(R.string.pair_q_cancel)) { _, _ -> p.wipe(); finish() }
                 .setOnCancelListener { p.wipe(); finish() }
                 .show()
         }

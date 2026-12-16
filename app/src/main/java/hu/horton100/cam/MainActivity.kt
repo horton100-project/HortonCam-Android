@@ -7,6 +7,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.compose.ui.res.stringResource
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -185,20 +186,21 @@ fun MainScreen(modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Horton Cam", style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Állapot: ${state.status}", style = MaterialTheme.typography.titleMedium)
-                if (state.address.isNotEmpty()) Text("Cím: ${state.address}")
+                val stopped = stringResource(R.string.st_stopped)
+                Text(stringResource(R.string.st_label, state.status.ifEmpty { stopped }), style = MaterialTheme.typography.titleMedium)
+                if (state.address.isNotEmpty()) Text(stringResource(R.string.addr_label, state.address))
                 if (state.detail.isNotEmpty()) Text(state.detail)
                 if (state.thermal >= 0) {
                     val step = when (state.thermalStep) {
-                        0 -> "teljes minőség"
-                        1 -> "hővédelem: 24 FPS"
-                        2 -> "hővédelem: 1080p"
-                        else -> "hővédelem: szünet, hűl"
+                        0 -> stringResource(R.string.th_full)
+                        1 -> stringResource(R.string.th_1)
+                        2 -> stringResource(R.string.th_2)
+                        else -> stringResource(R.string.th_3)
                     }
-                    Text("Hőállapot: ${state.thermal} – $step",
+                    Text(stringResource(R.string.th_label, state.thermal, step),
                         color = if (state.thermalStep > 0) MaterialTheme.colorScheme.error else Color.Unspecified)
                 }
             }
@@ -210,11 +212,11 @@ fun MainScreen(modifier: Modifier = Modifier) {
         if (!state.running) {
             Button(onClick = {
                 if (hasCamera) StreamService.start(ctx) else launcher.launch(requiredPermissions())
-            }, modifier = Modifier.fillMaxWidth()) { Text("Kamera megosztása az OBS-sel") }
-            if (!hasCamera) Text("A működéshez kamera- és (Android 17-től) helyihálózat-engedély kell.", style = MaterialTheme.typography.bodySmall)
+            }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.btn_share)) }
+            if (!hasCamera) Text(stringResource(R.string.perm_needed), style = MaterialTheme.typography.bodySmall)
         } else {
             OutlinedButton(onClick = { StreamService.stop(ctx) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Leállítás")
+                Text(stringResource(R.string.btn_stop))
             }
         }
 
@@ -224,12 +226,12 @@ fun MainScreen(modifier: Modifier = Modifier) {
         OutlinedButton(onClick = {
             if (hasCamera) ctx.startActivity(Intent(ctx, ScanActivity::class.java))
             else launcher.launch(requiredPermissions())
-        }, modifier = Modifier.fillMaxWidth()) { Text("Párosítás új géppel (QR-kód beolvasása)") }
-        pending?.let { Text("Párosítás folyamatban: ${it.pcName} – várakozás az OBS-re…", style = MaterialTheme.typography.bodySmall) }
+        }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.btn_pair)) }
+        pending?.let { Text(stringResource(R.string.pair_pending, it.pcName), style = MaterialTheme.typography.bodySmall) }
 
-        Text("Párosított gépek", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.paired_title), style = MaterialTheme.typography.titleMedium)
         if (paired.isEmpty()) {
-            Text("Még nincs párosított gép. Az OBS-ben add hozzá a Horton Cam forrást, és olvasd be a képén megjelenő QR-kódot.",
+            Text(stringResource(R.string.paired_none),
                 style = MaterialTheme.typography.bodySmall)
         }
         paired.forEach { pc ->
@@ -238,7 +240,7 @@ fun MainScreen(modifier: Modifier = Modifier) {
                     Text(pc.name, style = MaterialTheme.typography.bodyLarge)
                     Text(pc.fingerprintHex.take(16).chunked(4).joinToString(" "), style = MaterialTheme.typography.bodySmall)
                 }
-                TextButton(onClick = { Pairing.remove(ctx, pc.fingerprintHex) }) { Text("Törlés") }
+                TextButton(onClick = { Pairing.remove(ctx, pc.fingerprintHex) }) { Text(stringResource(R.string.btn_remove)) }
             }
         }
     }
@@ -249,20 +251,20 @@ private fun PreviewCard(rotation: Int) {
     val bmp by PreviewHub.frame.collectAsState()
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Előnézet (ahogy az OBS-ben látszik)", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.preview_title), style = MaterialTheme.typography.titleSmall)
             val b = bmp
             if (b != null) {
                 Image(
                     bitmap = b.asImageBitmap(),
-                    contentDescription = "Kamera előnézet",
+                    contentDescription = stringResource(R.string.preview_desc),
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxWidth().height(240.dp),
                 )
             } else {
-                Text("Az előnézet akkor látszik, amikor az OBS kapcsolódott (és a kamera támogatja).",
+                Text(stringResource(R.string.preview_none),
                     style = MaterialTheme.typography.bodySmall)
             }
-            if (rotation >= 0) Text("Forgatás most: $rotation°", style = MaterialTheme.typography.bodySmall)
+            if (rotation >= 0) Text(stringResource(R.string.rotation_now, rotation), style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -277,7 +279,7 @@ private fun ViewControls() {
     val camSel by ViewSettings.camera.collectAsState()
     val cams = remember { hu.horton100.cam.camera.CameraCatalog.list(ctx) }
     val current = camSel?.takeIf { id -> cams.any { it.id == id } } ?: hu.horton100.cam.camera.CameraCatalog.defaultId(ctx)
-    Text("Kamera", style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.cam_title), style = MaterialTheme.typography.titleMedium)
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         cams.forEach { c ->
             FilterChip(selected = current == c.id, onClick = { ViewSettings.setCamera(ctx, c.id) },
@@ -288,21 +290,21 @@ private fun ViewControls() {
     val light by ViewSettings.light.collectAsState()
     val desc = cams.firstOrNull { it.id == current }
     val kind = desc?.lightKind ?: "none"
-    Text("Fény", style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.light_title), style = MaterialTheme.typography.titleMedium)
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         FilterChip(selected = light.on, enabled = kind != "none",
             onClick = { ViewSettings.setLight(ctx, light.copy(on = !light.on)) },
-            label = { Text(if (light.on) "Fény: BE" else "Fény: KI") })
+            label = { Text(stringResource(if (light.on) R.string.light_on else R.string.light_off)) })
         Text(when (kind) {
-            "led" -> "kamera LED"
-            "screen" -> "képernyő-fény (az app legyen előtérben)"
-            else -> "ennél a kameránál nincs"
+            "led" -> stringResource(R.string.light_led)
+            "screen" -> stringResource(R.string.light_screen)
+            else -> stringResource(R.string.light_none)
         }, style = MaterialTheme.typography.bodySmall)
     }
     val maxLevel = desc?.torchMax ?: 1
     if (kind == "led" && maxLevel > 1) {
         val lvl = if (light.level in 1..maxLevel) light.level else maxLevel
-        Text("LED fényerő: $lvl / $maxLevel", style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.led_level, lvl, maxLevel), style = MaterialTheme.typography.bodySmall)
         androidx.compose.material3.Slider(
             value = lvl.toFloat(),
             onValueChange = { ViewSettings.setLight(ctx, light.copy(level = it.toInt().coerceIn(1, maxLevel))) },
@@ -311,36 +313,36 @@ private fun ViewControls() {
         )
     }
 
-    Text("A kamera saját legnagyobb felbontásával megy (ha az OBS-ben „Maximum” van beállítva). Az OBS-ben is váltható.",
+    Text(stringResource(R.string.res_note),
         style = MaterialTheme.typography.bodySmall)
 
-    Text("Kép iránya", style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.orient_title), style = MaterialTheme.typography.titleMedium)
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        listOf(ViewSettings.AUTO to "Auto", 0 to "0°", 90 to "90°", 180 to "180°", 270 to "270°").forEach { (m, label) ->
+        listOf(ViewSettings.AUTO to stringResource(R.string.orient_auto), 0 to "0°", 90 to "90°", 180 to "180°", 270 to "270°").forEach { (m, label) ->
             FilterChip(selected = view.mode == m, onClick = { ViewSettings.setView(ctx, view.copy(mode = m)) },
                 label = { Text(label) })
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         FilterChip(selected = view.flipH, onClick = { ViewSettings.setView(ctx, view.copy(flipH = !view.flipH)) },
-            label = { Text("Tükrözés ↔") })
+            label = { Text(stringResource(R.string.flip_h)) })
         FilterChip(selected = view.flipV, onClick = { ViewSettings.setView(ctx, view.copy(flipV = !view.flipV)) },
-            label = { Text("Tükrözés ↕") })
+            label = { Text(stringResource(R.string.flip_v)) })
     }
-    Text("Auto: a telefon helyzetéből számolja (álló, fekvő, fejjel lefelé). Az OBS forrás beállításaiban is állítható.",
+    Text(stringResource(R.string.orient_note),
         style = MaterialTheme.typography.bodySmall)
 
-    Text("Kijelző közvetítés közben", style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.screen_title), style = MaterialTheme.typography.titleMedium)
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(
-            ViewSettings.ScreenMode.DIM to "1 perc után elsötétül",
-            ViewSettings.ScreenMode.ALWAYS to "Mindig ébren",
-            ViewSettings.ScreenMode.SYSTEM to "Kikapcsolhat",
+            ViewSettings.ScreenMode.DIM to stringResource(R.string.screen_dim),
+            ViewSettings.ScreenMode.ALWAYS to stringResource(R.string.screen_always),
+            ViewSettings.ScreenMode.SYSTEM to stringResource(R.string.screen_system),
         ).forEach { (m, label) ->
             FilterChip(selected = screen == m, onClick = { ViewSettings.setScreenMode(ctx, m) }, label = { Text(label) })
         }
     }
-    Text("Csak akkor érvényes, ha az app van előtérben. Az elsötétített kijelzőt érintéssel ébresztheted.",
+    Text(stringResource(R.string.screen_note),
         style = MaterialTheme.typography.bodySmall)
 }
 
@@ -352,7 +354,7 @@ private fun ScreenLightOverlay() {
         TextButton(onClick = {
             ViewSettings.setLight(ctx, ViewSettings.light.value.copy(on = false))
         }, modifier = Modifier.padding(32.dp)) {
-            Text("Képernyő-fény kikapcsolása", color = Color.Gray)
+            Text(stringResource(R.string.screen_light_off), color = Color.Gray)
         }
     }
 }
