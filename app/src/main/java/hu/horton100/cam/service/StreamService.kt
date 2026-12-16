@@ -289,14 +289,32 @@ class StreamService : Service() {
         }
 
         // Ugyanaz a gép kapcsolódik újra (pl. az OBS újraindította a forrást): a régi kapcsolatot lezárjuk.
-        // Más gép közben nem veheti el a kamerát.
+        // Más gép: csak akkor veheti át a kamerát, ha a mostani pihen (készenlét), az új pedig nem –
+        // aki épp közvetít, attól senki nem veszi el; a pihenő gép nem veheti át egy másiktól.
+        val newIdle = first.type == Msg.HELLO &&
+            (try { JSONObject(String(first.payload)).optBoolean("pause", false) } catch (_: Exception) { false })
+        var takeOver: ClientSession? = null
+        var busy = false
         synchronized(sessionLock) {
             val old = currentSession
             if (old != null && !old.peerFp.contentEquals(peerFp)) {
-                try { sock.close() } catch (_: Exception) {}
-                return
+                if (old.isIdle && !newIdle) takeOver = old else busy = true
+            } else {
+                old?.close()
             }
-            old?.close()
+        }
+        if (busy) {
+            // Udvariasan jelezzük a gépnek, hogy foglalt (csendben újrapróbálja, amíg fel nem szabadul).
+            try {
+                FrameWriter(sock.getOutputStream()).write(Msg.BYE, 0,
+                    JSONObject().put("code", "busy").put("message", "A kamerát most egy másik gép használja").toString().toByteArray())
+            } catch (_: Exception) {}
+            try { sock.close() } catch (_: Exception) {}
+            return
+        }
+        takeOver?.let {
+            Log.i(TAG, "A(z) ${it.pcName} készenlétben van: a kamerát átveszi egy másik gép")
+            it.closeWithBye("taken", "Egy másik program átvette a kamerát")
         }
         var waited = 0
         while (currentSession != null && waited < 3000) { Thread.sleep(50); waited += 50 }
@@ -354,6 +372,8 @@ class StreamService : Service() {
         private val cfgLock = Any()
         private var baseConfig: StreamConfig? = null
         @Volatile private var thermalStep = 0
+        /** Készenlét: a gépen most senki nem nézi a képet (pl. egy app sem használja a virtuális kamerát). */
+        @Volatile private var idlePaused = false
         private var coolSince = 0L
         @Volatile private var lastSentView: String? = null
         private var lastTorch: String? = null
@@ -403,6 +423,7 @@ class StreamService : Service() {
                 Msg.CONTROL -> {
                     val c = JSONObject(String(f.payload))
                     if (c.optBoolean("keyframe")) streamer.requestKeyFrame()
+                    if (c.has("pause")) setIdle(c.optBoolean("pause"))
                     c.optString("camera", "").takeIf { it.isNotEmpty() }?.let { id ->
                         if (hu.horton100.cam.camera.CameraCatalog.exists(this@StreamService, id)) {
                             ViewSettings.setCamera(this@StreamService, id)
@@ -445,9 +466,20 @@ class StreamService : Service() {
             )
             synchronized(cfgLock) {
                 baseConfig = req
+                idlePaused = j.optBoolean("pause", false)
                 restartStream()
             }
             startStatus()
+        }
+
+        /** A gép kéri: készenlét (kamera + enkóder áll, a kapcsolat marad) vagy folytatás. */
+        private fun setIdle(pause: Boolean) {
+            synchronized(cfgLock) {
+                if (pause == idlePaused) return
+                idlePaused = pause
+                Log.i(TAG, if (pause) "Készenlét: a gépen senki nem nézi a képet" else "Készenlét vége: a kamera indul")
+                if (baseConfig != null) restartStream()
+            }
         }
 
         /** A kért beállítás a hővédelmi lépcső szerint csökkentve. */
@@ -472,6 +504,13 @@ class StreamService : Service() {
                 sendJson(Msg.STATUS, JSONObject().put("paused", true).put("thermalStep", thermalStep))
                 update(detail = "Hővédelem: szünet, a telefon hűl…")
                 setNotification("Hővédelem: a kamera szünetel, a telefon hűl ($pcName)")
+                return
+            }
+            if (idlePaused) {
+                // Készenlét: a kamera és az enkóder áll (nem melegszik, nem merül), a kapcsolat megmarad.
+                sendJson(Msg.STATUS, JSONObject().put("idle", true))
+                update(detail = "Készenlét – a gépen most egy app sem használja a kamerát")
+                setNotification("Készenlét – $pcName (a kamera nem közvetít)")
                 return
             }
             val req = derive(base, thermalStep)
@@ -675,11 +714,24 @@ class StreamService : Service() {
                             put("thermal", thermal)
                             put("thermalStep", thermalStep)
                             put("paused", thermalStep >= 3)
+                            put("idle", idlePaused)
                         })
                         update(thermal = thermal, thermalStep = thermalStep)
                     }
                 } catch (_: InterruptedException) {}
             }, "HortonCam-status").also { it.start() }
+        }
+
+        /** Készenlétben van-e (a gépen senki nem nézi a képet): ilyenkor egy másik gép átveheti a kamerát. */
+        val isIdle: Boolean get() = idlePaused
+
+        /** BYE (ok megjelölésével), majd bontás; a BYE kimenését rövid ideig megvárjuk. */
+        fun closeWithBye(code: String, message: String) {
+            try { sendJson(Msg.BYE, JSONObject().put("code", code).put("message", message)) } catch (_: Exception) {}
+            val t0 = System.currentTimeMillis()
+            while (queue.isNotEmpty() && System.currentTimeMillis() - t0 < 500) Thread.sleep(20)
+            Thread.sleep(50)
+            close()
         }
 
         fun close() {
