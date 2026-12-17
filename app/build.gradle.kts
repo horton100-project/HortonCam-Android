@@ -13,8 +13,8 @@ android {
         applicationId = "hu.horton100.cam"
         minSdk = 29
         targetSdk = 37
-        versionCode = 4
-        versionName = "0.4.0-beta"
+        versionCode = 5
+        versionName = "0.4.1-beta"
         manifestPlaceholders["appLabel"] = "Horton Cam"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

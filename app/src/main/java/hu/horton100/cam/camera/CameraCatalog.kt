@@ -20,7 +20,7 @@ data class CameraDesc(
     val hasFlash: Boolean = false,
     /** LED fényerő-fokozatok száma (1 = csak be/ki; Android 15+ és telefonfüggő). */
     val torchMax: Int = 1,
-    /** „Előlapi” / „Hátlapi” / „Külső” a telefon nyelvén (a listázáskor töltjük ki). */
+    /** „Előlapi” / „Hátlapi” / „Külső” az app aktuális nyelvén (minden listázáskor újra kitöltjük). */
     val sideName: String = facing,
 ) {
     /** Milyen fény adható ehhez a kamerához: "led", "screen" (kijelző), vagy "none". */
@@ -46,9 +46,23 @@ data class CameraDesc(
 }
 
 object CameraCatalog {
+    /** A hardveradatok (lassú lekérdezés) – egyszer olvassuk be; a feliratok nyelve ettől független. */
     @Volatile private var cache: List<CameraDesc>? = null
 
-    fun list(ctx: Context): List<CameraDesc> {
+    /**
+     * A kamerák listája, a feliratok az app AKTUÁLIS nyelvén. A nyelv futás közben is változhat (alkalmazásonkénti nyelv,
+     * miközben a közvetítő szolgáltatás miatt a folyamat él), ezért a nevet nem a gyorsítótárból adjuk vissza.
+     */
+    fun list(ctx: Context): List<CameraDesc> =
+        load(ctx).map { it.copy(sideName = sideText(ctx, it.facing)) }
+
+    private fun sideText(ctx: Context, facing: String): String = ctx.getString(when (facing) {
+        "front" -> hu.horton100.cam.R.string.cam_front
+        "back" -> hu.horton100.cam.R.string.cam_back
+        else -> hu.horton100.cam.R.string.cam_external
+    })
+
+    private fun load(ctx: Context): List<CameraDesc> {
         cache?.let { return it }
         val cm = ctx.getSystemService(Context.CAMERA_SERVICE) as CameraManager
         val result = cm.cameraIdList.mapNotNull { id ->
@@ -73,12 +87,7 @@ object CameraCatalog {
                 val flash = ch.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
                 val torchMax = if (flash && android.os.Build.VERSION.SDK_INT >= 35)
                     (ch.get(CameraCharacteristics.FLASH_TORCH_STRENGTH_MAX_LEVEL) ?: 1).coerceAtLeast(1) else 1
-                val side = ctx.getString(when (facing) {
-                    "front" -> hu.horton100.cam.R.string.cam_front
-                    "back" -> hu.horton100.cam.R.string.cam_back
-                    else -> hu.horton100.cam.R.string.cam_external
-                })
-                CameraDesc(id, facing, max.width, max.height, fov, fps, sizes.map { "${it.width}x${it.height}" }, flash, torchMax, side)
+                CameraDesc(id, facing, max.width, max.height, fov, fps, sizes.map { "${it.width}x${it.height}" }, flash, torchMax)
             } catch (_: Exception) { null }
         }
         cache = result
@@ -87,9 +96,9 @@ object CameraCatalog {
 
     /** Alapértelmezett: az első hátlapi kamera (általában a fő kamera). */
     fun defaultId(ctx: Context): String =
-        list(ctx).firstOrNull { it.facing == "back" }?.id ?: list(ctx).firstOrNull()?.id ?: "0"
+        load(ctx).firstOrNull { it.facing == "back" }?.id ?: load(ctx).firstOrNull()?.id ?: "0"
 
-    fun exists(ctx: Context, id: String): Boolean = list(ctx).any { it.id == id }
+    fun exists(ctx: Context, id: String): Boolean = load(ctx).any { it.id == id }
 
     fun get(ctx: Context, id: String): CameraDesc? = list(ctx).firstOrNull { it.id == id }
 }
