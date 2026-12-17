@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Horton Cam – Adatvédelmi nyilatkozat / Privacy Policy</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f7f9fb,#0d1014);--ink:light-dark(#1c2630,#e8edf2);--mute:light-dark(#5a6774,#a5b1bd);--acc:#3f6680}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:32px 20px 64px}
+h1{font-size:30px;line-height:1.15;margin:0 0 6px}
+h2{font-size:21px;margin:34px 0 8px}
+p,li{max-width:68ch}
+a{color:light-dark(#2d5672,#8fb6cc)}
+.meta{color:var(--mute);font-size:15px;margin:0 0 20px}
+.lang{display:flex;gap:10px;margin:0 0 26px}
+.lang a{color:var(--ink);background:light-dark(#e3ebf1,#1d242c);padding:8px 14px;border-radius:20px;text-decoration:none;font-weight:600}
+.box{border-left:4px solid var(--acc);padding:4px 16px;background:light-dark(#e8f0f5,#161d24);border-radius:0 12px 12px 0}
+hr{border:0;border-top:1px solid light-dark(#d5dee5,#2a323a);margin:48px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Horton Cam – Adatvédelmi nyilatkozat</h1>
+<p class="meta">Hatályos: 2026. december 17. · Az Android-alkalmazásra (hu.horton100.cam) vonatkozik.</p>
+<nav class="lang"><a href="#hu">Magyar</a><a href="#en">English</a></nav>
+
+<section id="hu">
+<div class="box"><p><strong>Röviden:</strong> a Horton Cam semmilyen személyes adatot nem gyűjt, és nem küld nekünk vagy harmadik félnek. A kamera képe csak a <strong>saját, általad párosított számítógépedre</strong> megy, a helyi hálózaton, titkosítva. Nincs benne reklám, követés, statisztika, fiók vagy internetes szerver.</p></div>
+
+<h2>Kik vagyunk</h2>
+<p>A Horton Cam ingyenes, nyílt forráskódú alkalmazás, amely az Android telefon kameráját vezeték nélküli kameraként adja a számítógépnek (OBS Studio, valamint a Horton Cam Desktop segítségével bármely videóhívó vagy felvevő program). Fejlesztő és kapcsolattartó: <strong>Szilvási Dávid (Horton100)</strong>, e-mail: <strong><a href="mailto:horton100gaming@gmail.com">horton100gaming@gmail.com</a></strong>. Forráskód: <a href="https://github.com/horton100-project/HortonCam-Android">github.com/horton100-project/HortonCam-Android</a>.</p>
+
+<h2>A kamera képe</h2>
+<ul>
+<li>A kamera csak akkor működik, amikor egy párosított számítógép kéri a képet. Közben az értesítési sávban folyamatosan látszik, hogy a kamera használatban van.</li>
+<li>A kép <strong>közvetlenül a telefonról a párosított számítógépre</strong> megy, a helyi hálózaton (Wi-Fi), kölcsönösen hitelesített, végponttól végpontig titkosított kapcsolaton (TLS 1.3). Mi nem látjuk, nem tároljuk, és nem halad át semmilyen szerveren.</li>
+<li>Az alkalmazás nem készít felvételt, és semmit nem ment el a telefonra a kamera képéből.</li>
+</ul>
+
+<h2>Mit tárol a telefonon</h2>
+<p>A működéshez az alábbiak a <strong>telefon saját tárhelyén</strong> maradnak, ezek nem kerülnek el a készülékről:</p>
+<ul>
+<li>a telefon titkos kulcsa a titkosított kapcsolathoz (az Android biztonságos kulcstárolójában),</li>
+<li>a párosított számítógépek nevei és azonosítói (ujjlenyomat),</li>
+<li>a beállítások (például kamera, kép iránya, felbontás).</li>
+</ul>
+<p>Az alkalmazás adatai nem kerülnek a Google biztonsági mentésébe. Törlésük: az alkalmazás eltávolítása, vagy Beállítások → Alkalmazások → Horton Cam → Tárhely → Adatok törlése.</p>
+
+<h2>Mit lát a párosított számítógép</h2>
+<p>A párosított számítógép a kamera képén kívül megkapja a telefon nevét (például „samsung SM-A556B”), az elérhető kamerák listáját, valamint az akkumulátor töltöttségét és a telefon hőmérsékletét (hogy túlmelegedéskor csökkenthesse a minőséget). Ezek csak a te gépedre kerülnek.</p>
+
+<h2>Helyi hálózat</h2>
+<p>Hogy a számítógéped megtalálja a telefont, az alkalmazás a helyi hálózaton (mDNS / Bonjour) hirdeti magát, amíg a kamera megosztása be van kapcsolva. A hirdetés indításonként új, véletlenszerű nevet használ (a telefon neve és típusa nem látszik benne), és csak rövid, naponta változó jelzőket tartalmaz, amelyekről kizárólag a párosított gépek ismerik fel a telefont (kívülről nem köthetők a telefonhoz, és napok között sem követhetők). Ezt a hálózat többi eszköze is láthatja. Kapcsolódni viszont csak a QR-kóddal párosított számítógépek tudnak.</p>
+
+<h2>Engedélyek</h2>
+<ul>
+<li><strong>Kamera:</strong> a kép közvetítéséhez és a párosító QR-kód beolvasásához.</li>
+<li><strong>Értesítések, előtérben futó szolgáltatás:</strong> hogy a közvetítés kikapcsolt képernyővel is menjen, és mindig látható legyen, hogy a kamera használatban van.</li>
+<li><strong>Hálózat, helyi hálózat, Wi-Fi állapota:</strong> a kapcsolathoz a számítógéppel. Internetes szerverhez az alkalmazás nem kapcsolódik.</li>
+<li><strong>Ébren tartás:</strong> hogy a közvetítés ne szakadjon meg.</li>
+</ul>
+
+<h2>Gyerekek</h2>
+<p>Az alkalmazás nem gyerekeknek készült, és senkiről nem gyűjt adatot.</p>
+
+<h2>Változások</h2>
+<p>Ha ez a nyilatkozat változik, az új változat ezen az oldalon jelenik meg, a hatály dátumával.</p>
+</section>
+
+<hr>
+
+<section id="en" lang="en">
+<h1>Horton Cam – Privacy Policy</h1>
+<p class="meta">Effective: 17 December 2026 · Applies to the Android app (hu.horton100.cam).</p>
+<div class="box"><p><strong>In short:</strong> Horton Cam does not collect any personal data and does not send anything to us or to third parties. The camera picture goes only to <strong>your own computers that you paired</strong>, over your local network, encrypted. No ads, no tracking, no analytics, no accounts, no internet servers.</p></div>
+
+<h2>Who we are</h2>
+<p>Horton Cam is a free, open-source app that turns an Android phone's camera into a wireless camera for a computer (OBS Studio, and through Horton Cam Desktop any video call or recording program). Developer and contact: <strong>Dávid Szilvási (Horton100)</strong>, e-mail: <strong><a href="mailto:horton100gaming@gmail.com">horton100gaming@gmail.com</a></strong>. Source code: <a href="https://github.com/horton100-project/HortonCam-Android">github.com/horton100-project/HortonCam-Android</a>.</p>
+
+<h2>The camera picture</h2>
+<ul>
+<li>The camera runs only while a paired computer asks for the picture. Meanwhile a notification always shows that the camera is in use.</li>
+<li>The picture goes <strong>directly from the phone to the paired computer</strong> over the local network (Wi-Fi), on a mutually authenticated, end-to-end encrypted connection (TLS 1.3). We cannot see it, we do not store it, and it does not pass through any server.</li>
+<li>The app does not record and does not save anything from the camera picture on the phone.</li>
+</ul>
+
+<h2>What is stored on the phone</h2>
+<p>To work, the app keeps the following <strong>on the phone only</strong>; it never leaves the device:</p>
+<ul>
+<li>the phone's private key for the encrypted connection (in the Android Keystore),</li>
+<li>the names and fingerprints of the paired computers,</li>
+<li>settings (e.g. camera, orientation, resolution).</li>
+</ul>
+<p>App data is excluded from Google backups. To delete it: uninstall the app, or Settings → Apps → Horton Cam → Storage → Clear data.</p>
+
+<h2>What a paired computer receives</h2>
+<p>Besides the picture, a paired computer receives the phone's name (e.g. "samsung SM-A556B"), the list of its cameras, the battery level and the phone's temperature (so it can lower the quality when the phone gets hot). This goes only to your computer.</p>
+
+<h2>Local network</h2>
+<p>So that your computer can find the phone, the app announces itself on the local network (mDNS / Bonjour) while camera sharing is on. The announcement uses a new random name each time (the phone's name and model are not in it) and only short tags that change every day, by which only the paired computers can recognise the phone (others cannot link them to the phone or follow them across days). Other devices on the network can see this announcement, but only computers paired with the QR code can connect.</p>
+
+<h2>Permissions</h2>
+<ul>
+<li><strong>Camera:</strong> to stream the picture and to scan the pairing QR code.</li>
+<li><strong>Notifications, foreground service:</strong> so streaming continues with the screen off, and it is always visible that the camera is in use.</li>
+<li><strong>Network, local network, Wi-Fi state:</strong> to connect to your computer. The app does not connect to internet servers.</li>
+<li><strong>Wake lock:</strong> so the stream does not stop.</li>
+</ul>
+
+<h2>Children</h2>
+<p>The app is not directed at children and does not collect data from anyone.</p>
+
+<h2>Changes</h2>
+<p>If this policy changes, the new version will be published on this page with its effective date.</p>
+</section>
+</main>
+</body>
+</html>

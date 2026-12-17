@@ -27,3 +27,6 @@ build/
 **/build/
 .idea/
 .kotlin/
+
+# Play-anyagok (grafikák, adatlap-szövegek): helyben maradnak
+/play/
