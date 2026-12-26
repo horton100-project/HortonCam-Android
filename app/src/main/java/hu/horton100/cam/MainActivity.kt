@@ -269,7 +269,8 @@ private fun PreviewCard(rotation: Int) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+// A gombsorok (FlowRow) a kijelző szélességéhez igazodnak: ami nem fér ki, új sorba törik, nem kell oldalra görgetni.
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun ViewControls() {
     val ctx = LocalContext.current
@@ -280,7 +281,7 @@ private fun ViewControls() {
     val cams = remember { hu.horton100.cam.camera.CameraCatalog.list(ctx) }
     val current = camSel?.takeIf { id -> cams.any { it.id == id } } ?: hu.horton100.cam.camera.CameraCatalog.defaultId(ctx)
     Text(stringResource(R.string.cam_title), style = MaterialTheme.typography.titleMedium)
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         cams.forEach { c ->
             FilterChip(selected = current == c.id, onClick = { ViewSettings.setCamera(ctx, c.id) },
                 label = { Text(c.label) })
@@ -325,7 +326,7 @@ private fun ViewControls() {
             val stepsMax = desc.evMax
             val idx = Math.round(img.ev10 / 10f / desc.evStep).coerceIn(stepsMin, stepsMax)
             val ev = idx * desc.evStep
-            Text(stringResource(R.string.img_ev, String.format(java.util.Locale.ROOT, "%+.1f", ev)),
+            Text(stringResource(R.string.img_ev, String.format(java.util.Locale.getDefault(), "%+.1f", ev)),
                 style = MaterialTheme.typography.bodySmall)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 androidx.compose.material3.Slider(
@@ -343,7 +344,7 @@ private fun ViewControls() {
                 }
             }
         }
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (desc.aeLock) FilterChip(selected = img.aeLock, onClick = { ViewSettings.setImage(ctx, img.copy(aeLock = !img.aeLock)) },
                 label = { Text(stringResource(R.string.img_ae_lock)) })
             if (desc.awbLock) FilterChip(selected = img.awbLock, onClick = { ViewSettings.setImage(ctx, img.copy(awbLock = !img.awbLock)) },
@@ -360,13 +361,13 @@ private fun ViewControls() {
         style = MaterialTheme.typography.bodySmall)
 
     Text(stringResource(R.string.orient_title), style = MaterialTheme.typography.titleMedium)
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(ViewSettings.AUTO to stringResource(R.string.orient_auto), 0 to "0°", 90 to "90°", 180 to "180°", 270 to "270°").forEach { (m, label) ->
             FilterChip(selected = view.mode == m, onClick = { ViewSettings.setView(ctx, view.copy(mode = m)) },
                 label = { Text(label) })
         }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         FilterChip(selected = view.flipH, onClick = { ViewSettings.setView(ctx, view.copy(flipH = !view.flipH)) },
             label = { Text(stringResource(R.string.flip_h)) })
         FilterChip(selected = view.flipV, onClick = { ViewSettings.setView(ctx, view.copy(flipV = !view.flipV)) },
@@ -376,7 +377,7 @@ private fun ViewControls() {
         style = MaterialTheme.typography.bodySmall)
 
     Text(stringResource(R.string.screen_title), style = MaterialTheme.typography.titleMedium)
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(
             ViewSettings.ScreenMode.DIM to stringResource(R.string.screen_dim),
             ViewSettings.ScreenMode.ALWAYS to stringResource(R.string.screen_always),

@@ -433,6 +433,19 @@ class StreamService : Service() {
                             Log.i(TAG, "OBS kamerát váltott: $id")
                         }
                     }
+                    // Képbeállítás a gépről (Horton Cam Desktop 0.3+); a hiányzó kulcs a mostani értéken marad.
+                    c.optJSONObject("image")?.let { im ->
+                        val cur = ViewSettings.image.value
+                        val next = ViewSettings.ImageSettings(
+                            ev10 = if (im.has("ev10")) im.optInt("ev10", cur.ev10).coerceIn(-40, 40) else cur.ev10,
+                            aeLock = if (im.has("aeLock")) im.optBoolean("aeLock") else cur.aeLock,
+                            awbLock = if (im.has("awbLock")) im.optBoolean("awbLock") else cur.awbLock,
+                            focusLock = if (im.has("focusLock")) im.optBoolean("focusLock") else cur.focusLock,
+                            stabilization = if (im.has("stab")) im.optBoolean("stab") else cur.stabilization,
+                        )
+                        ViewSettings.setImage(this@StreamService, next)
+                        Log.i(TAG, "Gép: kép – expozíció ${next.ev10 / 10.0} EV, zár ${next.aeLock}/${next.awbLock}/${next.focusLock}, stabilizálás ${next.stabilization}")
+                    }
                     c.optJSONObject("view")?.let { v ->
                         if (v.has("light")) {
                             ViewSettings.setLight(this@StreamService,
@@ -631,10 +644,22 @@ class StreamService : Service() {
             val j = JSONObject().put("mode", v.mode).put("rot", rot).put("flipH", v.flipH).put("flipV", v.flipV)
                 .put("camera", camId)
                 .put("light", light.on).put("lightKind", kind).put("lightLevel", level).put("lightMax", maxLevel)
-            val s = j.toString()
+            // Képbeállítások és a kamera képességei a gépnek (a régi gépes program figyelmen kívül hagyja).
+            val caps = JSONObject()
+                .put("evMin10", if (desc != null && desc.evStep > 0f) Math.round(desc.evMin * desc.evStep * 10f) else 0)
+                .put("evMax10", if (desc != null && desc.evStep > 0f) Math.round(desc.evMax * desc.evStep * 10f) else 0)
+                .put("evStep100", if (desc != null) Math.round(desc.evStep * 100f) else 0)
+                .put("aeLock", desc?.aeLock == true).put("awbLock", desc?.awbLock == true)
+                .put("focusLock", desc?.focusLock == true).put("stab", desc?.stabilization == true)
+            val ij = JSONObject()
+                .put("ev10", if (desc != null && desc.evStep > 0f) Math.round(evIndex * desc.evStep * 10f) else 0)
+                .put("aeLock", img.aeLock).put("awbLock", img.awbLock)
+                .put("focusLock", img.focusLock).put("stab", img.stabilization)
+                .put("caps", caps)
+            val s = j.toString() + ij.toString()
             if (s != lastSentView) {
                 lastSentView = s
-                sendJson(Msg.STATUS, JSONObject().put("view", j))
+                sendJson(Msg.STATUS, JSONObject().put("view", j).put("image", ij))
                 update(rotation = rot)
             }
         }
