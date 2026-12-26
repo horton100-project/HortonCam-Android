@@ -24,7 +24,14 @@ Turns an Android phone into a wireless 4K camera for OBS Studio. Works together 
 ## Requirements
 
 Android 10 (API 29) or newer. On Android 17 the "local network" permission is needed.
-The app UI is currently in Hungarian; English is planned.
+The app is in English and Hungarian (follows the phone language; can be changed per app in Android settings).
+
+## Background blur and green screen
+
+Not built into the phone app, on purpose: it would need per-frame AI processing that heats the phone and costs the 4K
+picture. Teams, Zoom, Google Meet and OBS Studio (Chroma Key filter, free
+[obs-backgroundremoval](https://github.com/royshil/obs-backgroundremoval) plugin) already do it for free.
+If there is real demand, a background effect can be added on the PC side (Horton Cam Desktop) – please open an issue.
 
 ## Privacy and security
 
@@ -58,3 +65,5 @@ ZXing (Apache-2.0).
 A telefont vezeték nélküli 4K kamerává teszi az OBS-hez (a HortonCam-OBS pluginnal együtt).
 Kameraválasztás, automatikus képirány, élőkép, képbeállítások (expozíció, fehéregyensúly- és fókuszzár), fény, hővédelem. A kamera csak párosított gép kérésére
 működik, és az értesítés mindig mutatja, ha élő a kép. Béta verzió – visszajelzést szívesen fogadunk.
+Háttérelmosás, zöld háttér: szándékosan nincs a telefonban (melegítené a telefont, és rontaná a 4K képet); a Teams, a Zoom
+és az OBS ezt ingyen tudja. Külön kérésre a gépes oldalon (Horton Cam Desktop) foglalkozunk vele – nyiss egy issue-t.
