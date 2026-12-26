@@ -7,6 +7,8 @@ Turns an Android phone into a wireless 4K camera for OBS Studio. Works together 
 
 > **Beta.** Tested on Samsung SM-A556B (Android 17), SM-A725F (Android 14), SM-A515F and SM-X526B.
 
+📣 **News and updates on Facebook** (in Hungarian): [Horton 100 Gaming Tech](https://www.facebook.com/profile.php?id=61552259891042)
+
 ## Features
 
 - Camera2 + hardware H.265/H.264 encoder, up to 4K 30 FPS
