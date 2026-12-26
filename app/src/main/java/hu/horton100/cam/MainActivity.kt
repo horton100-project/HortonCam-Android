@@ -357,6 +357,27 @@ private fun ViewControls() {
         Text(stringResource(R.string.img_note), style = MaterialTheme.typography.bodySmall)
     }
 
+    // ---- hang (alapból ki; az engedélyt csak bekapcsoláskor kérjük)
+    val audioOn by ViewSettings.audio.collectAsState()
+    val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            ViewSettings.setAudio(ctx, true)
+            StreamService.refreshForeground(ctx)
+        }
+    }
+    Text(stringResource(R.string.audio_title), style = MaterialTheme.typography.titleMedium)
+    FilterChip(selected = audioOn, onClick = {
+        when {
+            audioOn -> ViewSettings.setAudio(ctx, false)
+            StreamService.hasMicPermission(ctx) -> {
+                ViewSettings.setAudio(ctx, true)
+                StreamService.refreshForeground(ctx)
+            }
+            else -> micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }, label = { Text(stringResource(if (audioOn) R.string.audio_on else R.string.audio_off)) })
+    Text(stringResource(R.string.audio_note), style = MaterialTheme.typography.bodySmall)
+
     Text(stringResource(R.string.res_note),
         style = MaterialTheme.typography.bodySmall)
 

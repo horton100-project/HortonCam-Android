@@ -14,6 +14,9 @@ object Msg {
     const val CONFIG_ACK = 0x03
     const val VIDEO_CONFIG = 0x10
     const val VIDEO_FRAME = 0x11
+    /** Hang (0.7+): AAC AudioSpecificConfig, illetve 8 bájt időbélyeg (µs) + AAC keret. Csak ha a gép kérte (CONFIG "audio"). */
+    const val AUDIO_CONFIG = 0x20
+    const val AUDIO_FRAME = 0x21
     const val CONTROL = 0x30
     const val STATUS = 0x31
     const val PING = 0x40

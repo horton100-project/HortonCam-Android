@@ -9,6 +9,9 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <!-- A telefon hangja (alapból kikapcsolva; csak bekapcsoláskor kér engedélyt) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Android 17+: helyi hálózat elérése futásidejű engedéllyel -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
@@ -46,7 +49,7 @@
         <service
             android:name=".service.StreamService"
             android:exported="false"
-            android:foregroundServiceType="camera" />
+            android:foregroundServiceType="camera|microphone" />
     </application>
 
 </manifest>

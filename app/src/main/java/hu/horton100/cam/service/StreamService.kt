@@ -95,6 +95,7 @@ class StreamService : Service() {
         private const val NOTIF_ID = 1
         private const val TAG = "HortonCam/Service"
         private const val ACTION_STOP = "hu.horton100.cam.STOP"
+        private const val ACTION_REFRESH_FGS = "hu.horton100.cam.REFRESH_FGS"
         /** Egyszerre ennyi még nem hitelesített kapcsolat lehet (a helyi hálózatról jövő elárasztás ellen). */
         private const val MAX_PREAUTH = 8
         /** Ebből egy címről legfeljebb ennyi: egyetlen gép ne foglalhassa le az összes helyet. */
@@ -108,6 +109,13 @@ class StreamService : Service() {
         fun stop(ctx: Context) {
             ctx.stopService(Intent(ctx, StreamService::class.java))
         }
+        /** A mikrofon-engedély megadása után (az app előtérben van): a szolgáltatás a mikrofont is használhatja. */
+        fun refreshForeground(ctx: Context) {
+            ctx.startService(Intent(ctx, StreamService::class.java).setAction(ACTION_REFRESH_FGS))
+        }
+        fun hasMicPermission(ctx: Context): Boolean =
+            androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.RECORD_AUDIO) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
     }
 
     private val running = AtomicBoolean(false)
@@ -135,6 +143,11 @@ class StreamService : Service() {
         if (intent?.action == ACTION_STOP) {
             Log.i(TAG, "Leállítás az értesítésből")
             stopSelf()
+            return START_NOT_STICKY
+        }
+        if (intent?.action == ACTION_REFRESH_FGS) {
+            if (running.get()) startAsForeground()
+            else stopSelf(startId)   // nem fut: nem indítjuk el emiatt
             return START_NOT_STICKY
         }
         if (running.get()) {
@@ -361,9 +374,12 @@ class StreamService : Service() {
         val peerFp: ByteArray,
         private val reader: FrameReader,
         private val firstFrame: Frame,
-    ) : EncodedSink {
+    ) : EncodedSink, hu.horton100.cam.audio.AudioSink {
         private val writer = FrameWriter(socket.getOutputStream())
         private val streamer = CameraStreamer(this@StreamService, this)
+        private val audio = hu.horton100.cam.audio.AudioStreamer(this)
+        /** A gépes program kéri-e a hangot (CONFIG "audio"; a régiek nem kérik). */
+        @Volatile private var pcWantsAudio = false
         private val queue = ArrayBlockingQueue<OutFrame>(60)
         private val closed = AtomicBoolean(false)
         private val dropped = AtomicLong(0)
@@ -480,6 +496,7 @@ class StreamService : Service() {
                 codec = if (j.optString("codec", "h265") == "h264") "h264" else "h265",
                 bitrate = j.optInt("bitrate", 20_000_000).coerceIn(1_000_000, 100_000_000),
             )
+            pcWantsAudio = j.optBoolean("audio", false)
             synchronized(cfgLock) {
                 baseConfig = req
                 idlePaused = j.optBoolean("pause", false)
@@ -630,6 +647,14 @@ class StreamService : Service() {
                 streamer.setTorch(kind == "led" && light.on && streaming, if (maxLevel > 1) level else 0)
             }
             ViewSettings.screenLight.value = kind == "screen" && light.on && streaming
+            // Hang: ha a felhasználó bekapcsolta, a gép kéri, van engedély, és épp megy a kép.
+            val wantAudio = pcWantsAudio && ViewSettings.audio.value && hasMicPermission(this@StreamService) &&
+                streaming && !idlePaused && baseConfig != null
+            if (wantAudio != audio.isRunning) {
+                if (wantAudio) {
+                    if (!audio.start()) Log.w(TAG, "A hang nem indult el")
+                } else audio.stop()
+            }
             // Képbeállítások: csak azt küldjük a kamerára, amit az adott kamera tud.
             val img = ViewSettings.image.value
             val evIndex = if (desc != null && desc.evStep > 0f)
@@ -662,6 +687,16 @@ class StreamService : Service() {
                 sendJson(Msg.STATUS, JSONObject().put("view", j).put("image", ij))
                 update(rotation = rot)
             }
+        }
+
+        // ---- AudioSink (hang szál)
+
+        override fun onAudioConfig(asc: ByteArray) {
+            queueOut(OutFrame(Msg.AUDIO_CONFIG, 0, null, asc), droppable = false)
+        }
+
+        override fun onAudioFrame(data: ByteArray, length: Int, ptsUs: Long) {
+            queueOut(OutFrame(Msg.AUDIO_FRAME, 0, ptsUs, data.copyOf(length)), droppable = true)
         }
 
         // ---- EncodedSink (enkóder szál)
@@ -775,6 +810,7 @@ class StreamService : Service() {
 
         fun close() {
             if (closed.getAndSet(true)) return
+            audio.stop()
             synchronized(cfgLock) { streamer.stop() }
             update(thermal = -1, thermalStep = 0, rotation = -1)
             if (running.get()) setNotification(getString(R.string.ntf_waiting))
@@ -883,8 +919,15 @@ class StreamService : Service() {
     private fun startAsForeground() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL_ID, getString(R.string.ntf_channel), NotificationManager.IMPORTANCE_LOW))
-        startForeground(NOTIF_ID, buildNotification(getString(R.string.ntf_waiting)),
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA)
+        // Mikrofon típus csak engedéllyel (különben az Android 14+ leállítaná a szolgáltatást); hang nélkül is működik.
+        val mic = hasMicPermission(this)
+        val types = ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA or (if (mic) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0)
+        try {
+            startForeground(NOTIF_ID, buildNotification(getString(R.string.ntf_waiting)), types)
+        } catch (e: Exception) {
+            Log.w(TAG, "Előtérszolgáltatás mikrofonnal nem indult, csak kamerával: ${e.message}")
+            startForeground(NOTIF_ID, buildNotification(getString(R.string.ntf_waiting)), ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA)
+        }
     }
 
     /** A telefon helyzete (álló/fekvő/fejjel lefelé) – az automatikus képirányhoz. */

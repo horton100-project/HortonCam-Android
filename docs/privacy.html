@@ -23,7 +23,7 @@ hr{border:0;border-top:1px solid light-dark(#d5dee5,#2a323a);margin:48px 0}
 <body>
 <main>
 <h1>Horton Cam – Adatvédelmi nyilatkozat</h1>
-<p class="meta">Hatályos: 2026. december 17. · Az Android-alkalmazásra (hu.horton100.cam) vonatkozik.</p>
+<p class="meta">Hatályos: 2026. december 26. · Az Android-alkalmazásra (hu.horton100.cam) vonatkozik.</p>
 <nav class="lang"><a href="#hu">Magyar</a><a href="#en">English</a></nav>
 
 <section id="hu">
@@ -37,6 +37,13 @@ hr{border:0;border-top:1px solid light-dark(#d5dee5,#2a323a);margin:48px 0}
 <li>A kamera csak akkor működik, amikor egy párosított számítógép kéri a képet. Közben az értesítési sávban folyamatosan látszik, hogy a kamera használatban van.</li>
 <li>A kép <strong>közvetlenül a telefonról a párosított számítógépre</strong> megy, a helyi hálózaton (Wi-Fi), kölcsönösen hitelesített, végponttól végpontig titkosított kapcsolaton (TLS 1.3). Mi nem látjuk, nem tároljuk, és nem halad át semmilyen szerveren.</li>
 <li>Az alkalmazás nem készít felvételt, és semmit nem ment el a telefonra a kamera képéből.</li>
+</ul>
+
+<h2>A telefon hangja (mikrofon)</h2>
+<ul>
+<li>A hang küldése <strong>alapból ki van kapcsolva</strong>. Csak akkor működik, ha az alkalmazásban bekapcsolod („Telefon hangja: BE”), és a mikrofon-engedélyt is csak ekkor kéri.</li>
+<li>Bekapcsolva a mikrofon hangja a képpel együtt, ugyanazon a titkosított kapcsolaton megy a párosított számítógépre (jelenleg az OBS-pluginnak), és csak addig, amíg az a gép a képet kéri. Közben az Android a mikrofon használatát is jelzi.</li>
+<li>Az alkalmazás a hangot nem rögzíti, nem menti el, és sehova máshova nem küldi.</li>
 </ul>
 
 <h2>Mit tárol a telefonon</h2>
@@ -57,6 +64,7 @@ hr{border:0;border-top:1px solid light-dark(#d5dee5,#2a323a);margin:48px 0}
 <h2>Engedélyek</h2>
 <ul>
 <li><strong>Kamera:</strong> a kép közvetítéséhez és a párosító QR-kód beolvasásához.</li>
+<li><strong>Mikrofon</strong> (csak ha a hang küldését bekapcsolod): a telefon hangjának továbbításához a párosított számítógépre.</li>
 <li><strong>Értesítések, előtérben futó szolgáltatás:</strong> hogy a közvetítés kikapcsolt képernyővel is menjen, és mindig látható legyen, hogy a kamera használatban van.</li>
 <li><strong>Hálózat, helyi hálózat, Wi-Fi állapota:</strong> a kapcsolathoz a számítógéppel. Internetes szerverhez az alkalmazás nem kapcsolódik.</li>
 <li><strong>Ébren tartás:</strong> hogy a közvetítés ne szakadjon meg.</li>
@@ -73,7 +81,7 @@ hr{border:0;border-top:1px solid light-dark(#d5dee5,#2a323a);margin:48px 0}
 
 <section id="en" lang="en">
 <h1>Horton Cam – Privacy Policy</h1>
-<p class="meta">Effective: 17 December 2026 · Applies to the Android app (hu.horton100.cam).</p>
+<p class="meta">Effective: 26 December 2026 · Applies to the Android app (hu.horton100.cam).</p>
 <div class="box"><p><strong>In short:</strong> Horton Cam does not collect any personal data and does not send anything to us or to third parties. The camera picture goes only to <strong>your own computers that you paired</strong>, over your local network, encrypted. No ads, no tracking, no analytics, no accounts, no internet servers.</p></div>
 
 <h2>Who we are</h2>
@@ -84,6 +92,13 @@ hr{border:0;border-top:1px solid light-dark(#d5dee5,#2a323a);margin:48px 0}
 <li>The camera runs only while a paired computer asks for the picture. Meanwhile a notification always shows that the camera is in use.</li>
 <li>The picture goes <strong>directly from the phone to the paired computer</strong> over the local network (Wi-Fi), on a mutually authenticated, end-to-end encrypted connection (TLS 1.3). We cannot see it, we do not store it, and it does not pass through any server.</li>
 <li>The app does not record and does not save anything from the camera picture on the phone.</li>
+</ul>
+
+<h2>Phone sound (microphone)</h2>
+<ul>
+<li>Sending sound is <strong>off by default</strong>. It works only if you turn it on in the app ("Send phone sound: ON"), and the microphone permission is requested only then.</li>
+<li>When on, the microphone sound goes with the picture over the same encrypted connection to your paired computer (currently to the OBS plugin), and only while that computer asks for the picture. Android also shows that the microphone is in use.</li>
+<li>The app does not record or save the sound and does not send it anywhere else.</li>
 </ul>
 
 <h2>What is stored on the phone</h2>
@@ -104,6 +119,7 @@ hr{border:0;border-top:1px solid light-dark(#d5dee5,#2a323a);margin:48px 0}
 <h2>Permissions</h2>
 <ul>
 <li><strong>Camera:</strong> to stream the picture and to scan the pairing QR code.</li>
+<li><strong>Microphone</strong> (only if you turn on sending sound): to send the phone's sound to your paired computer.</li>
 <li><strong>Notifications, foreground service:</strong> so streaming continues with the screen off, and it is always visible that the camera is in use.</li>
 <li><strong>Network, local network, Wi-Fi state:</strong> to connect to your computer. The app does not connect to internet servers.</li>
 <li><strong>Wake lock:</strong> so the stream does not stop.</li>

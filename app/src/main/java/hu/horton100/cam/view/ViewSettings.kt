@@ -40,6 +40,9 @@ object ViewSettings {
     )
     val image = MutableStateFlow(ImageSettings())
 
+    /** A telefon mikrofonjának hangja is menjen-e a gépnek (alapból ki; csak az azt kérő gépes program kapja). */
+    val audio = MutableStateFlow(false)
+
     /** Az app teljes képernyős fehér fényt mutasson-e (előlapi kamera + fény bekapcsolva + megy a kép). */
     val screenLight = MutableStateFlow(false)
 
@@ -61,6 +64,7 @@ object ViewSettings {
         light.value = Light(p.getBoolean("light", false), p.getInt("lightLevel", 0).coerceAtLeast(0))
         image.value = ImageSettings(p.getInt("ev10", 0).coerceIn(-40, 40), p.getBoolean("aeLock", false),
             p.getBoolean("awbLock", false), p.getBoolean("focusLock", false), p.getBoolean("stab", false))
+        audio.value = p.getBoolean("audio", false)
         screenMode.value = runCatching { ScreenMode.valueOf(p.getString("screen", "DIM")!!) }.getOrDefault(ScreenMode.DIM)
         loaded = true
     }
@@ -85,6 +89,11 @@ object ViewSettings {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putInt("ev10", v.ev10).putBoolean("aeLock", v.aeLock).putBoolean("awbLock", v.awbLock)
             .putBoolean("focusLock", v.focusLock).putBoolean("stab", v.stabilization).apply()
+    }
+
+    fun setAudio(ctx: Context, on: Boolean) {
+        audio.value = on
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("audio", on).apply()
     }
 
     fun setCamera(ctx: Context, id: String) {

@@ -75,4 +75,8 @@
     <string name="img_focus_lock">Lock focus</string>
     <string name="img_stab">Stabilization</string>
     <string name="img_note">Locks keep the current brightness, colour and focus, so the picture doesn\'t change when you move or the light changes. Set it up first, then lock. Stabilization slightly crops the picture.</string>
+    <string name="audio_title">Sound</string>
+    <string name="audio_on">Send phone sound: ON</string>
+    <string name="audio_off">Send phone sound: OFF</string>
+    <string name="audio_note">The phone\'s microphone is sent with the picture, encrypted. Currently received by the OBS plugin (0.5 or newer) as the source\'s audio; Horton Cam Desktop doesn\'t use it yet.</string>
 </resources>
