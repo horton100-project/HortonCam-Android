@@ -67,4 +67,12 @@
     <string name="cam_front">Előlapi</string>
     <string name="cam_back">Hátlapi</string>
     <string name="cam_external">Külső</string>
+    <string name="img_title">Kép</string>
+    <string name="img_ev">Expozíció: %1$s EV</string>
+    <string name="img_ev_reset">Alaphelyzet</string>
+    <string name="img_ae_lock">Expozíció rögzítése</string>
+    <string name="img_awb_lock">Fehéregyensúly rögzítése</string>
+    <string name="img_focus_lock">Fókusz rögzítése</string>
+    <string name="img_stab">Képstabilizálás</string>
+    <string name="img_note">A rögzítés megtartja a jelenlegi fényerőt, színeket és fókuszt, így a kép nem változik, ha mozogsz vagy változik a fény. Előbb állítsd be a képet, utána rögzítsd. A stabilizálás kicsit levágja a kép szélét.</string>
 </resources>

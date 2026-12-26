@@ -10,6 +10,8 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CaptureRequest
+import android.hardware.camera2.CaptureResult
+import android.hardware.camera2.TotalCaptureResult
 import android.hardware.camera2.params.OutputConfiguration
 import android.hardware.camera2.params.SessionConfiguration
 import android.media.MediaCodec
@@ -35,6 +37,18 @@ data class StreamConfig(
     val fps: Int,
     val codec: String,      // "h265" vagy "h264"
     val bitrate: Int,       // bit/s
+)
+
+/**
+ * A kamerára küldött képbeállítás, már a kamera képességeire szűrve.
+ * evIndex: expozíciókorrekció a kamera saját lépéseiben (CONTROL_AE_COMPENSATION_STEP).
+ */
+data class ImageControl(
+    val evIndex: Int = 0,
+    val aeLock: Boolean = false,
+    val awbLock: Boolean = false,
+    val focusLock: Boolean = false,
+    val stabilization: Boolean = false,
 )
 
 /** Kimenő kódolt adat fogadója (a hálózati réteg). */
@@ -78,6 +92,22 @@ class CameraStreamer(private val context: Context, private val sink: EncodedSink
     @Volatile private var torchOn = false
     @Volatile private var torchLevel = 0          // 0 = a legerősebb
     private var requestBuilder: CaptureRequest.Builder? = null
+    // Képbeállítások (expozíció, fehéregyensúly, fókusz, stabilizálás); a következő kameraindításkor is megmaradnak.
+    @Volatile private var imageCtl = ImageControl()
+    // Fókuszrögzítés az autofókusz saját zárjával (AF trigger, folyamatos videó módban): minden autofókuszos
+    // kamerán működik, kézi szenzorvezérlés nélkül is (pl. a Samsung „LIMITED” kamerái). A zárat csak akkor
+    // kérjük, amikor az autofókusz épp nem keres – így az aktuális éles állapot marad meg.
+    @Volatile private var focusLocked = false
+    private val captureCallback = object : CameraCaptureSession.CaptureCallback() {
+        override fun onCaptureCompleted(s: CameraCaptureSession, request: CaptureRequest, result: TotalCaptureResult) {
+            if (!imageCtl.focusLock || focusLocked) return
+            val af = result.get(CaptureResult.CONTROL_AF_STATE) ?: return
+            if (af == CaptureResult.CONTROL_AF_STATE_PASSIVE_FOCUSED || af == CaptureResult.CONTROL_AF_STATE_PASSIVE_UNFOCUSED) {
+                focusLocked = true
+                sendAfTrigger(CaptureRequest.CONTROL_AF_TRIGGER_START)
+            }
+        }
+    }
 
     /** Van-e kis előnézeti kép az appnak (nem minden kamera tudja a 4K mellett). */
     @Volatile var previewAvailable = false
@@ -140,6 +170,7 @@ class CameraStreamer(private val context: Context, private val sink: EncodedSink
         try { session?.close() } catch (_: Exception) {}
         session = null
         requestBuilder = null
+        focusLocked = false
         try { camera?.close() } catch (_: Exception) {}
         camera = null
         try { previewReader?.close() } catch (_: Exception) {}
@@ -160,17 +191,66 @@ class CameraStreamer(private val context: Context, private val sink: EncodedSink
     fun setTorch(on: Boolean, level: Int) {
         torchOn = on
         torchLevel = level
+        reapply()
+    }
+
+    /** Képbeállítások (expozíció, zárak, fókusz, stabilizálás). A futó kamerán azonnal érvényes. */
+    fun setImage(c: ImageControl) {
+        if (c == imageCtl) return
+        val unlock = imageCtl.focusLock && !c.focusLock
+        imageCtl = c
+        if (unlock && focusLocked) {
+            focusLocked = false
+            sendAfTrigger(CaptureRequest.CONTROL_AF_TRIGGER_CANCEL)   // vissza a folyamatos autofókuszra
+        }
+        reapply()
+    }
+
+    /** Egyszeri autofókusz-parancs (zárás / feloldás); az ismétlődő kérésben a trigger mindig IDLE marad. */
+    private fun sendAfTrigger(trigger: Int) {
+        val h = cameraHandler ?: return
+        h.post {
+            val s = session ?: return@post
+            val b = requestBuilder ?: return@post
+            try {
+                b.set(CaptureRequest.CONTROL_AF_TRIGGER, trigger)
+                s.capture(b.build(), null, h)
+            } catch (e: Exception) {
+                Log.w(tag, "Fókusz-parancs sikertelen", e)
+                if (trigger == CaptureRequest.CONTROL_AF_TRIGGER_START) focusLocked = false
+            } finally {
+                b.set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_IDLE)
+            }
+        }
+    }
+
+    /** Az összes beállítás újraküldése a futó kamerának (a kamera szálán). */
+    private fun reapply() {
         val h = cameraHandler ?: return
         h.post {
             val s = session ?: return@post
             val b = requestBuilder ?: return@post
             try {
                 applyTorch(b)
-                s.setRepeatingRequest(b.build(), null, h)
+                applyImage(b)
+                s.setRepeatingRequest(b.build(), captureCallback, h)
             } catch (e: Exception) {
-                Log.w(tag, "LED kapcsolás sikertelen", e)
+                Log.w(tag, "Kamera beállítás sikertelen", e)
             }
         }
+    }
+
+    private fun applyImage(b: CaptureRequest.Builder) {
+        val c = imageCtl
+        b.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, c.evIndex)
+        b.set(CaptureRequest.CONTROL_AE_LOCK, c.aeLock)
+        b.set(CaptureRequest.CONTROL_AWB_LOCK, c.awbLock)
+        b.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
+            if (c.stabilization) CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON
+            else CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF)
+        // A fókusz mindig folyamatos videó módban fut; a rögzítést az AF trigger végzi (sendAfTrigger).
+        b.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
+        b.set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_IDLE)
     }
 
     private fun applyTorch(b: CaptureRequest.Builder) {
@@ -338,7 +418,8 @@ class CameraStreamer(private val context: Context, private val sink: EncodedSink
                         }
                         requestBuilder = req
                         applyTorch(req)
-                        s.setRepeatingRequest(req.build(), null, handler)
+                        applyImage(req)
+                        s.setRepeatingRequest(req.build(), captureCallback, handler)
                     } catch (e: Exception) {
                         sink.onError("Kamera indítás sikertelen: ${e.message}")
                     }

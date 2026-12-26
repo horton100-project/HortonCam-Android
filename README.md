@@ -15,6 +15,8 @@ Turns an Android phone into a wireless 4K camera for OBS Studio. Works together 
 - Camera selection (back / front / wide angle), "Maximum" resolution per camera
 - Automatic orientation from the phone's position, manual rotation and mirroring (applied in OBS on the GPU)
 - Small live preview exactly as it looks in OBS; screen dims after 1 minute (or stays on / follows the system)
+- Image controls: exposure compensation, exposure / white balance / focus lock, stabilization
+  (only what the selected camera supports)
 - Light: camera LED for back cameras (brightness where Android 15+ and the phone support it),
   white screen light for front cameras
 - Thermal protection: 24 FPS → 1080p → pause as the phone heats up, automatic recovery after cooling down
@@ -54,5 +56,5 @@ ZXing (Apache-2.0).
 ### Magyarul röviden
 
 A telefont vezeték nélküli 4K kamerává teszi az OBS-hez (a HortonCam-OBS pluginnal együtt).
-Kameraválasztás, automatikus képirány, élőkép, fény, hővédelem. A kamera csak párosított gép kérésére
+Kameraválasztás, automatikus képirány, élőkép, képbeállítások (expozíció, fehéregyensúly- és fókuszzár), fény, hővédelem. A kamera csak párosított gép kérésére
 működik, és az értesítés mindig mutatja, ha élő a kép. Béta verzió – visszajelzést szívesen fogadunk.

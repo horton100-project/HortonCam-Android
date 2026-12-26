@@ -313,6 +313,49 @@ private fun ViewControls() {
         )
     }
 
+    // ---- kép (expozíció, zárak, fókusz, stabilizálás)
+    val img by ViewSettings.image.collectAsState()
+    val hasEv = desc != null && desc.evStep > 0f && desc.evMax > desc.evMin
+    val anyImage = desc != null && (hasEv || desc.aeLock || desc.awbLock || desc.focusLock || desc.stabilization)
+    if (anyImage && desc != null) {
+        Text(stringResource(R.string.img_title), style = MaterialTheme.typography.titleMedium)
+        if (hasEv) {
+            // A kamera lépésközére kerekítve, EV tizedekben tárolva (kameraváltáskor is ugyanazt jelenti).
+            val stepsMin = desc.evMin
+            val stepsMax = desc.evMax
+            val idx = Math.round(img.ev10 / 10f / desc.evStep).coerceIn(stepsMin, stepsMax)
+            val ev = idx * desc.evStep
+            Text(stringResource(R.string.img_ev, String.format(java.util.Locale.ROOT, "%+.1f", ev)),
+                style = MaterialTheme.typography.bodySmall)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Slider(
+                    value = idx.toFloat(),
+                    onValueChange = { v ->
+                        val i = Math.round(v).coerceIn(stepsMin, stepsMax)
+                        ViewSettings.setImage(ctx, img.copy(ev10 = Math.round(i * desc.evStep * 10f)))
+                    },
+                    valueRange = stepsMin.toFloat()..stepsMax.toFloat(),
+                    steps = (stepsMax - stepsMin - 1).coerceAtLeast(0),
+                    modifier = Modifier.weight(1f),
+                )
+                androidx.compose.material3.TextButton(onClick = { ViewSettings.setImage(ctx, img.copy(ev10 = 0)) }) {
+                    Text(stringResource(R.string.img_ev_reset))
+                }
+            }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (desc.aeLock) FilterChip(selected = img.aeLock, onClick = { ViewSettings.setImage(ctx, img.copy(aeLock = !img.aeLock)) },
+                label = { Text(stringResource(R.string.img_ae_lock)) })
+            if (desc.awbLock) FilterChip(selected = img.awbLock, onClick = { ViewSettings.setImage(ctx, img.copy(awbLock = !img.awbLock)) },
+                label = { Text(stringResource(R.string.img_awb_lock)) })
+            if (desc.focusLock) FilterChip(selected = img.focusLock, onClick = { ViewSettings.setImage(ctx, img.copy(focusLock = !img.focusLock)) },
+                label = { Text(stringResource(R.string.img_focus_lock)) })
+            if (desc.stabilization) FilterChip(selected = img.stabilization, onClick = { ViewSettings.setImage(ctx, img.copy(stabilization = !img.stabilization)) },
+                label = { Text(stringResource(R.string.img_stab)) })
+        }
+        Text(stringResource(R.string.img_note), style = MaterialTheme.typography.bodySmall)
+    }
+
     Text(stringResource(R.string.res_note),
         style = MaterialTheme.typography.bodySmall)
 

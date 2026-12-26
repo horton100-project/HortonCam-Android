@@ -13,8 +13,8 @@ android {
         applicationId = "hu.horton100.cam"
         minSdk = 29
         targetSdk = 37
-        versionCode = 5
-        versionName = "0.4.1-beta"
+        versionCode = 6
+        versionName = "0.5.0-beta"
         manifestPlaceholders["appLabel"] = "Horton Cam"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -41,11 +41,12 @@ android {
         }
         release {
             if (System.getenv("KEYSTORE_FILE") != null) signingConfig = signingConfigs.getByName("release")
-            // Nincs kódoptimalizálás (R8): a részleges optimalizálás a kiadott APK-t indításkor leállította
-            // (IllegalAccessError). Így a kiadott app pontosan ugyanazt a kódot futtatja, amit teszteltünk.
-            optimization {
-                enable = false
-            }
+            // R8: zsugorítás + átnevezés (a Google Play ezt kéri). A kódoptimalizálás (-dontoptimize a
+            // proguard-rules.pro-ban) KI van kapcsolva: korábban az indításkor IllegalAccessError-t okozott.
+            // A mapping.txt a hibajelentések visszafejtéséhez kell (a Play Console-ba is feltöltjük).
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
     compileOptions {
@@ -68,9 +69,11 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     // QR-kód beolvasás a párosításhoz (nyílt forráskódú: Apache 2.0)
-    implementation("androidx.camera:camera-camera2:1.4.2")
-    implementation("androidx.camera:camera-lifecycle:1.4.2")
-    implementation("androidx.camera:camera-view:1.4.2")
+    implementation("androidx.camera:camera-camera2:1.6.1")
+    implementation("androidx.camera:camera-lifecycle:1.6.1")
+    implementation("androidx.camera:camera-view:1.6.1")
+    // A CameraX régebbi fragment-verziót hozna magával; a Play az elavultat jelzi, ezért a frisset kérjük.
+    implementation("androidx.fragment:fragment:1.9.1")
     implementation("com.google.zxing:core:3.5.3")
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))

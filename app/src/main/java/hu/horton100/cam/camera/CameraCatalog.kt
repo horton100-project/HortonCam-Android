@@ -22,6 +22,17 @@ data class CameraDesc(
     val torchMax: Int = 1,
     /** „Előlapi” / „Hátlapi” / „Külső” az app aktuális nyelvén (minden listázáskor újra kitöltjük). */
     val sideName: String = facing,
+    /** Expozíciókorrekció: lépésekben (min..max), egy lépés = evStep EV. 0..0 = nem állítható. */
+    val evMin: Int = 0,
+    val evMax: Int = 0,
+    val evStep: Float = 0f,
+    /** Rögzíthető-e az automatikus expozíció / fehéregyensúly. */
+    val aeLock: Boolean = false,
+    val awbLock: Boolean = false,
+    /** Rögzíthető-e a fókusz (van állítható fókusz és kézi fókusztávolság). */
+    val focusLock: Boolean = false,
+    /** Van-e beépített videó-képstabilizálás. */
+    val stabilization: Boolean = false,
 ) {
     /** Milyen fény adható ehhez a kamerához: "led", "screen" (kijelző), vagy "none". */
     val lightKind: String
@@ -87,7 +98,24 @@ object CameraCatalog {
                 val flash = ch.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
                 val torchMax = if (flash && android.os.Build.VERSION.SDK_INT >= 35)
                     (ch.get(CameraCharacteristics.FLASH_TORCH_STRENGTH_MAX_LEVEL) ?: 1).coerceAtLeast(1) else 1
-                CameraDesc(id, facing, max.width, max.height, fov, fps, sizes.map { "${it.width}x${it.height}" }, flash, torchMax)
+                val evRange = ch.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE)
+                val evStep = ch.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_STEP)?.toFloat() ?: 0f
+                val minFocus = ch.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f
+                val afModes = ch.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES) ?: IntArray(0)
+                // Fókuszrögzítés: állítható fókusz + folyamatos videó-autofókusz kell (az AF zárját használjuk,
+                // ehhez nem kell kézi szenzorvezérlés).
+                val focusLock = minFocus > 0f &&
+                    afModes.contains(CameraCharacteristics.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
+                val stab = ch.get(CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES)
+                    ?.contains(CameraCharacteristics.CONTROL_VIDEO_STABILIZATION_MODE_ON) == true
+                CameraDesc(id, facing, max.width, max.height, fov, fps, sizes.map { "${it.width}x${it.height}" }, flash, torchMax,
+                    evMin = if (evStep > 0f) evRange?.lower ?: 0 else 0,
+                    evMax = if (evStep > 0f) evRange?.upper ?: 0 else 0,
+                    evStep = evStep,
+                    aeLock = ch.get(CameraCharacteristics.CONTROL_AE_LOCK_AVAILABLE) == true,
+                    awbLock = ch.get(CameraCharacteristics.CONTROL_AWB_LOCK_AVAILABLE) == true,
+                    focusLock = focusLock,
+                    stabilization = stab)
             } catch (_: Exception) { null }
         }
         cache = result

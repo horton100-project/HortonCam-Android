@@ -67,4 +67,12 @@
     <string name="cam_front">Front</string>
     <string name="cam_back">Back</string>
     <string name="cam_external">External</string>
+    <string name="img_title">Image</string>
+    <string name="img_ev">Exposure: %1$s EV</string>
+    <string name="img_ev_reset">Reset</string>
+    <string name="img_ae_lock">Lock exposure</string>
+    <string name="img_awb_lock">Lock white balance</string>
+    <string name="img_focus_lock">Lock focus</string>
+    <string name="img_stab">Stabilization</string>
+    <string name="img_note">Locks keep the current brightness, colour and focus, so the picture doesn\'t change when you move or the light changes. Set it up first, then lock. Stabilization slightly crops the picture.</string>
 </resources>

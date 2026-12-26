@@ -27,6 +27,19 @@ object ViewSettings {
     data class Light(val on: Boolean = false, val level: Int = 0)
     val light = MutableStateFlow(Light())
 
+    /**
+     * Képbeállítások. ev: expozíciókorrekció EV-ben, tizedekben (pl. 7 = +0,7 EV) – így kameraváltáskor is
+     * ugyanazt jelenti; a kamera lépésközére kerekítve kerül a kamerára.
+     */
+    data class ImageSettings(
+        val ev10: Int = 0,
+        val aeLock: Boolean = false,
+        val awbLock: Boolean = false,
+        val focusLock: Boolean = false,
+        val stabilization: Boolean = false,
+    )
+    val image = MutableStateFlow(ImageSettings())
+
     /** Az app teljes képernyős fehér fényt mutasson-e (előlapi kamera + fény bekapcsolva + megy a kép). */
     val screenLight = MutableStateFlow(false)
 
@@ -46,6 +59,8 @@ object ViewSettings {
         view.value = View(mode, p.getBoolean("flipH", false), p.getBoolean("flipV", false))
         camera.value = p.getString("camera", null)
         light.value = Light(p.getBoolean("light", false), p.getInt("lightLevel", 0).coerceAtLeast(0))
+        image.value = ImageSettings(p.getInt("ev10", 0).coerceIn(-40, 40), p.getBoolean("aeLock", false),
+            p.getBoolean("awbLock", false), p.getBoolean("focusLock", false), p.getBoolean("stab", false))
         screenMode.value = runCatching { ScreenMode.valueOf(p.getString("screen", "DIM")!!) }.getOrDefault(ScreenMode.DIM)
         loaded = true
     }
@@ -62,6 +77,14 @@ object ViewSettings {
         light.value = v
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putBoolean("light", v.on).putInt("lightLevel", v.level).apply()
+    }
+
+    fun setImage(ctx: Context, i: ImageSettings) {
+        val v = i.copy(ev10 = i.ev10.coerceIn(-40, 40))
+        image.value = v
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putInt("ev10", v.ev10).putBoolean("aeLock", v.aeLock).putBoolean("awbLock", v.awbLock)
+            .putBoolean("focusLock", v.focusLock).putBoolean("stab", v.stabilization).apply()
     }
 
     fun setCamera(ctx: Context, id: String) {

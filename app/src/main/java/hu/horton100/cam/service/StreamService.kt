@@ -617,6 +617,17 @@ class StreamService : Service() {
                 streamer.setTorch(kind == "led" && light.on && streaming, if (maxLevel > 1) level else 0)
             }
             ViewSettings.screenLight.value = kind == "screen" && light.on && streaming
+            // Képbeállítások: csak azt küldjük a kamerára, amit az adott kamera tud.
+            val img = ViewSettings.image.value
+            val evIndex = if (desc != null && desc.evStep > 0f)
+                Math.round(img.ev10 / 10f / desc.evStep).coerceIn(desc.evMin, desc.evMax) else 0
+            streamer.setImage(hu.horton100.cam.camera.ImageControl(
+                evIndex = evIndex,
+                aeLock = img.aeLock && desc?.aeLock == true,
+                awbLock = img.awbLock && desc?.awbLock == true,
+                focusLock = img.focusLock && desc?.focusLock == true,
+                stabilization = img.stabilization && desc?.stabilization == true,
+            ))
             val j = JSONObject().put("mode", v.mode).put("rot", rot).put("flipH", v.flipH).put("flipV", v.flipV)
                 .put("camera", camId)
                 .put("light", light.on).put("lightKind", kind).put("lightLevel", level).put("lightMax", maxLevel)
