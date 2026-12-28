@@ -144,9 +144,16 @@ class CameraStreamer(private val context: Context, private val sink: EncodedSink
                 if (requested.codec == "h265") add(requested.copy(width = size.width, height = size.height, fps = fps, codec = "h264"))
             }
             if (sizes.first().width > 1920) add(requested.copy(width = 1920, height = 1080, fps = fps, codec = "h264"))
+            // Sok MediaTek enkóder csak 16-tal osztható méretet fogad el, az 1080 pedig nem ilyen: ilyenkor a kamera
+            // másik 16:9-es, 16-tal osztható mérete jön (előbb a kicsit nagyobb, aztán a kisebb). A gép átméretezi.
+            for (size in alignedAlternatives(chars, sizes.last())) {
+                add(requested.copy(width = size.width, height = size.height, fps = fps))
+                if (requested.codec == "h265") add(requested.copy(width = size.width, height = size.height, fps = fps, codec = "h264"))
+            }
         }
         var lastError: Exception? = null
-        for (cfg in attempts) {
+        val reasons = LinkedHashSet<String>()
+        for (cfg in attempts.distinct()) {
             try {
                 configureEncoder(cfg)
                 activeConfig = cfg
@@ -154,10 +161,12 @@ class CameraStreamer(private val context: Context, private val sink: EncodedSink
             } catch (e: Exception) {
                 Log.w(tag, "Enkóder beállítás sikertelen: $cfg", e)
                 lastError = e
+                reasons += "${cfg.width}x${cfg.height}@${cfg.fps} ${cfg.codec}: ${e.message ?: e.javaClass.simpleName}"
                 releaseEncoder()
             }
         }
-        val cfg = activeConfig ?: throw IllegalStateException("Nincs használható enkóder", lastError)
+        val cfg = activeConfig ?: throw IllegalStateException(
+            "Nincs használható enkóder (${reasons.joinToString("; ").take(600)})", lastError)
 
         running.set(true)
         startEncoderOutputLoop()
@@ -299,6 +308,10 @@ class CameraStreamer(private val context: Context, private val sink: EncodedSink
     }
 
     private fun findHardwareEncoder(mime: String, cfg: StreamConfig): String? {
+        // Csak a tesztváltozatban: 16-os igazítást váró (MediaTek) enkóder utánzása:
+        // adb shell setprop log.tag.HortonCam16 DEBUG   (vissza: ... INFO)
+        if (hu.horton100.cam.BuildConfig.DEBUG && Log.isLoggable("HortonCam16", Log.DEBUG) &&
+            (cfg.width % 16 != 0 || cfg.height % 16 != 0)) return null
         val list = MediaCodecList(MediaCodecList.REGULAR_CODECS)
         for (info in list.codecInfos) {
             if (!info.isEncoder || !info.isHardwareAccelerated) continue
@@ -458,6 +471,15 @@ class CameraStreamer(private val context: Context, private val sink: EncodedSink
         sizes.firstOrNull { it.width == w && it.height == h }?.let { return it }
         return sizes.filter { it.width * 9 == it.height * 16 && it.width <= w }
             .maxByOrNull { it.width } ?: Size(1920, 1080)
+    }
+
+    /** 16:9-es, mindkét irányban 16-tal osztható kameraméretek: a kértnél nagyobbak növekvő (max. 2560), majd a kisebbek csökkenő sorrendben. */
+    private fun alignedAlternatives(chars: CameraCharacteristics, wanted: Size): List<Size> {
+        val ok = outputSizes(chars).filter {
+            it.width * 9 == it.height * 16 && it.width % 16 == 0 && it.height % 16 == 0 && it.width in 1280..2560
+        }
+        return ok.filter { it.width > wanted.width }.sortedBy { it.width } +
+            ok.filter { it.width <= wanted.width }.sortedByDescending { it.width }
     }
 
     private fun pickFps(chars: CameraCharacteristics, fps: Int): Int {

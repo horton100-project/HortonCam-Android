@@ -79,4 +79,5 @@
     <string name="audio_on">Send phone sound: ON</string>
     <string name="audio_off">Send phone sound: OFF</string>
     <string name="audio_note">The phone\'s microphone is sent with the picture, encrypted. Currently received by the OBS plugin (0.5 or newer) as the source\'s audio; Horton Cam Desktop doesn\'t use it yet.</string>
+    <string name="det_start_failed">The camera could not start: %1$s</string>
 </resources>

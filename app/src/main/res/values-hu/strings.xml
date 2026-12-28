@@ -79,4 +79,5 @@
     <string name="audio_on">Telefon hangja: BE</string>
     <string name="audio_off">Telefon hangja: KI</string>
     <string name="audio_note">A telefon mikrofonjának hangja a képpel együtt, titkosítva megy. Jelenleg az OBS-plugin (0.5 vagy újabb) fogadja a forrás hangjaként; a Horton Cam Desktop még nem használja.</string>
+    <string name="det_start_failed">A kamera nem tudott elindulni: %1$s</string>
 </resources>

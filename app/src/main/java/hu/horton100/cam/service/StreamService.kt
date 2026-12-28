@@ -577,6 +577,7 @@ class StreamService : Service() {
                 lastSentView = null   // az OBS azonnal kapja meg a képirányt is
             } catch (e: Exception) {
                 Log.e(TAG, "Indítás sikertelen", e)
+                update(detail = getString(R.string.det_start_failed, e.message ?: e.javaClass.simpleName))
                 sendJson(Msg.CONFIG_ACK, JSONObject().put("ok", false).put("error", e.message ?: "ismeretlen hiba"))
             }
         }
